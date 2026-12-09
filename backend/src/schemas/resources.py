@@ -35,5 +35,36 @@ def review_view(review):
     }
 
 
+def corridor_view(report, created=None):
+    item = {
+        "id": report.id,
+        "batch_key": report.batch_key,
+        "dataset_id": report.dataset_id,
+        "run_id": report.run_id,
+        "name": report.name,
+        "source": report.source,
+        "actor": report.actor,
+        "method": report.method,
+        "method_version": report.method_version,
+        "corridor_average_cm": report.average_cm,
+        "average_cm": report.average_cm,
+        "reinforcement_line_cm": report.reinforcement_line_cm,
+        "reinforcement_required": report.reinforcement_required,
+        "naive_mean_cm": report.naive_mean_cm,
+        "grid_mean_cm": report.grid_mean_cm,
+        "cross_check_delta_cm": report.cross_check_delta_cm,
+        "point_count": report.point_count,
+        "area_m2": report.area_m2,
+        "bounds": report.bounds_json or {},
+        "stats": report.stats_json or {},
+        "artifact": report.artifact,
+        "created_at": utc(report.created_at),
+        "updated_at": utc(report.updated_at),
+    }
+    if created is not None:
+        item["created"] = created
+    return item
+
+
 def audit_view(event):
     return {"actor": event.actor, "action": event.action, "subject": event.subject, "created_at": utc(event.created_at)}

@@ -17,4 +17,9 @@ def read_transect_packets(run_id: str):
             raise HTTPException(409, "计算完成后才能读取样线补测包。")
         review = reviews.lookup(db, run_id)
         approved = review.samples if review and review.decision == Decision.APPROVE.value else []
-        return {"run_id": run.id, **work_packets(run.result["rows"], approved)}
+        payload = {"run_id": run.id, **work_packets(run.result["rows"], approved)}
+        # 补测清单沿用本次运行锚定的同一份走廊平均结果（重跑/签发不另出数）。
+        if run.result.get("corridor"):
+            payload["corridor"] = run.result["corridor"]
+            payload["corridor_average_cm"] = run.result.get("corridor_average_cm")
+        return payload

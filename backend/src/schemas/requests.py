@@ -30,3 +30,15 @@ class ReviewRequest(Request):
     decision: Decision
     samples: Annotated[list[Annotated[str, StringConstraints(min_length=1, max_length=120)]], Field(max_length=500)]
     note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
+
+
+class CorridorEvaluateRequest(BaseModel):
+    """走廊平均雪深同步计算：可直接贴 CSV，或引用已登记数据集。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    csv: Annotated[str, StringConstraints(min_length=1, max_length=4_000_000)] | None = None
+    dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)] | None = None
+    reinforcement_line_cm: FiniteFloat = 35.0
+    bounds: list[FiniteFloat] | None = None

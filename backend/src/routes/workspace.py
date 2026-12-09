@@ -26,6 +26,7 @@ def import_dataset(body: Import, account=Depends(analyst)):
 
 router.add_api_route("/datasets/{dataset_id}", workspace.dataset_details, methods=["GET"])
 router.add_api_route("/datasets/{dataset_id}/csv", workspace.dataset_csv, methods=["GET"])
+router.add_api_route("/datasets/{dataset_id}/corridor", workspace.dataset_corridor, methods=["GET"])
 
 
 @router.get("/runs")
@@ -39,6 +40,7 @@ def queue_run(body: RunRequest, account=Depends(analyst)):
 
 
 router.add_api_route("/runs/{run_id}", workspace.run_details, methods=["GET"])
+router.add_api_route("/runs/{run_id}/corridor", workspace.run_corridor, methods=["GET"])
 router.add_api_route("/runs/{run_id}/csv", exports.download, methods=["GET"])
 router.add_api_route("/runs/{run_id}/handoff.csv", exports.signed_download, methods=["GET"])
 

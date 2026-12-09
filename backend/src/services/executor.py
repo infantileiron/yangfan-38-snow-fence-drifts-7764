@@ -12,8 +12,9 @@ from src.constants.workflow import Stage
 from src.models.base import new_id, utcnow
 from src.models.dataset import Dataset
 from src.models.run import Run
+from src.services import corridor_reports
 from src.services.audit import record
-from src.services.exports import result_keys
+from src.services.exports import enrich_export_rows, export_keys, result_keys
 from src.utils.csv_data import render_csv
 
 log = logging.getLogger(__name__)
@@ -43,7 +44,8 @@ def claim():
         run.started_at = utcnow()
         run.attempts += 1
         dataset = db.get(Dataset, run.dataset_id)
-        return run.id, run.lease, run.parameter, dataset.rows
+        return (run.id, run.lease, run.parameter, dataset.rows,
+                run.dataset_id, run.actor, run.label)
 
 
 def verify_result(result):
@@ -62,7 +64,7 @@ def verify_result(result):
 
 
 def execute(job):
-    run_id, lease, parameter, rows = job
+    run_id, lease, parameter, rows, dataset_id, actor, label = job
     artifact = None
     result = None
     error = None
@@ -71,7 +73,9 @@ def execute(job):
         artifact = f"{run_id}-{lease}.csv"
         path = ARTIFACTS / artifact
         temporary = path.with_suffix(".tmp")
-        temporary.write_text("\ufeff" + render_csv(result["rows"], result_keys(), protect=True), encoding="utf-8")
+        keys = export_keys(result)
+        export_rows = enrich_export_rows(result["rows"], result)
+        temporary.write_text("\ufeff" + render_csv(export_rows, keys, protect=True), encoding="utf-8")
         temporary.replace(path)
     except ValueError as exc:
         error = str(exc)
@@ -81,6 +85,15 @@ def execute(job):
     if error:
         result = None
     stage = Stage.FAILED.value if error else Stage.SUCCEEDED.value
+    if not error and result is not None and result.get("mode") == "corridor-area":
+        # 锚定到 batch_key 唯一的走廊平均报告（独立事务、冲突重试）：
+        # 重跑复用、并发不覆盖；失败不拖垮计算单，结果里仍保留本次数值。
+        try:
+            corridor_reports.resolve_run_corridor(
+                run_id=run_id, dataset_id=dataset_id, actor=actor, label=label, result=result,
+            )
+        except Exception:
+            log.exception("Run %s 走廊平均报告登记失败", run_id)
     with Session.begin() as db:
         change = db.execute(update(Run).where(Run.id == run_id, Run.lease == lease, Run.status == Stage.RUNNING.value).values(
             status=stage, result=result, artifact=artifact if not error else None, error=error, finished_at=utcnow(),
